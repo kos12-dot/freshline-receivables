@@ -46,6 +46,9 @@
   }
   .lockcard h1{margin:0;font-size:19px;font-weight:800;letter-spacing:-.4px;color:var(--ink)}
   .locksub{margin:7px 0 0;font-size:13.5px;color:var(--ink3);font-weight:600}
+  .lockdata{margin:6px 0 0;font-size:11.5px;font-weight:600;color:#98a3b6;line-height:1.5}
+  .lockdata.ok{color:#5d7f6a}
+  .lockdata.bad{color:#c06a6a}
   .lockfield{margin-top:22px;text-align:left}
   .lockfield label{display:block;font-size:11.5px;font-weight:700;color:var(--ink3);letter-spacing:.3px;margin-bottom:6px}
   .lockfield input{
@@ -241,6 +244,7 @@
     <div class="lockmark">₩</div>
     <h1>프레시라인 미수금 현황 보고</h1>
     <p class="locksub">비밀번호를 입력하세요</p>
+    <p class="lockdata" id="lockData" aria-live="polite">데이터 확인 중…</p>
     <div class="lockfield">
       <label for="pw">비밀번호</label>
       <input id="pw" type="password" inputmode="text" autocomplete="current-password"
@@ -362,9 +366,13 @@
 
   /* =====================================================================
      암호화된 데이터 (PBKDF2-SHA256 + AES-GCM)
-     salt / iv / ciphertext 외에는 아무 데이터도 들어 있지 않습니다.
+
+     페이지 안에는 데이터가 없습니다. 같은 폴더의 data.enc.json 을 열 때마다
+     새로 받아(fetch, 캐시 없이) 브라우저 안에서만 복호화합니다.
+     파일에는 salt / iv / 암호문 외에 아무 데이터도 들어 있지 않습니다.
      ===================================================================== */
-  var ENC = {"v":1,"it":310000,"salt":"68nEbfDXFM4IWOUZ91AoAA==","iv":"iiVtG2Hl9OHQhxy8","ct":"9181cIaApIgSGorMDAW0rfG0NQ1OF1As5BU/e0ajuCS7IV+3POPSmYvMWXQue+FQlc90c29zEvJHslSnvi2M1w8QS1wmJ01S45M9twszyrTMoFNyg0PaZ3GOl+eDyV0TTdtO58Yplx0r3q1hNPAwOT5ttdQ9FIN5u/72vVRFcDYhHZONJbCmY5O2Ez1LykzQBgBQpW6MwXfIXwGOzBSvxJ5mkYW2Yfwi7VDJUHU3bp0e70DreI1BgVQTfAgfGiMlH2UsDEWL6jWMoBWn5XUzHyLm4/qWpcgmhUc8915MUlN1MPTtyYyOg6j7Zd896YLVK8aPU0u6uPwFKtelmSMVnCZ3MYuKpqnVqilAIAA+kIY3q+U/HL75s2Io+Q+gMgzAGVwvt23lRbNL1HzCdi8rjHsHCPZQraZyA7nU4y0jGdp7lynzQqyyx0jIn/tnwYDIqzuMkeCcqOc9wTHd+LohZGHeVpe18Y1QvaSzgs8esUDW6VNOlSH+gs/8bHzre38JTxXhD6Oa7SJd/wW9tkjR7aVlysE2RzTiAR/XmRn/W9Bocp+7A8GgZV/OBN3yWE6Yz5ZEaFlOEA+GDrxvMCfTdvy52+SMWYvzV/QcDzmCUvpozSDCkWmHfRfohhW5rwMdJ4wU1PLhgvlITCN4Z3GnuEv9rN92E6FSxwaJSkFgHyT0u5ej8DJTSdDRyLhqfdJw2C4TZrzgg/tZo8Rf35NYNFFihvHmIbQ/I9z9YM3wJQAUXAXXLgeHZK8IMmoKXoiosyxANmDsLdosHcj85kh/VONWno+UBk7TCSurKQ1IGq8fltOQRAj7/9xgaY85ZtjVP64c/t9obD+1ivgh+/96/eHMPNgAc7JK1T19JQea4myuexSJrmLbHdag9gC/AsOVyAco/wssXNJFOdaSECQmz9mblG9AfEj5q8FrrYIYdR4whcqSQxjEq3pumYM1mV4qEzJKzWmUu71VGRJ2bOkVGt/ymnx7WXEeKTeI4rVXGvHgZHFPwbV1zeRcYd6RE2CCISu4KTvCYVSZxjhsMrXfLi0n46+cIsQlLfKorWPKm/A6iFPdDyy7Kavg8IFD6VpYZuTZmYIWbyIV5FL4YMDmLaFXuB37yke5ggQRaL1TvJ/FwMUUB1PGmzOVeBYtWWBdZcAMqiC2c6czldU1z62gygFtQAL1qzBraRCh5zdzXbB8NHcOkoQNNMSmzd1VxNcqJsYM81Wjmlg1oaEF+UI/B8Vp9X241+QwUAb/IRb76vbyIRhiZkW6c2Cu4DUhljD567U5rO29l5v7/3cPN7EZyD+8EqpiDBb6PnOu/ZhFK7aqHt7Pk5YV33oWKkizd2lZbEutLuQ7L2axwkN8/pRHt2GyoU5UTusDbnJCfYlZk7aoZd0HloF8PlNZpdc3q1YmDXZ2/h7V98xwTLiDO3IlQU75/GKG2iBYbIxwft9j64b0oG4aCgVAPvSOXyvmklvRNUYErStWnb8wVRj5czeet2TYsMuf1Yj1deZ10pZJX0PsPFz6IEKcilI3X/K/7ba8R5qW7ftY6RG7jueYOniYrXnaESRMFBDNWOYcFXfWU71b0npjv2vnyXf4lIGNperOUW6zR334sR8gIRLU1rZoYA0bWPOQsRftL3d1oYmh"};
+  var DATA_URL = './data.enc.json';
+  var ENC = null;
 
   /* =====================================================================
      공통 유틸
@@ -544,6 +552,67 @@
     return u;
   }
 
+  /** data.enc.json 을 캐시 없이 새로 받는다. (보고서를 갱신한 직후에도 최신 내용으로 열리도록) */
+  function loadEnc() {
+    var url = DATA_URL + '?t=' + Date.now();
+    return fetch(url, { cache: 'no-store' })
+      .then(function (res) {
+        if (!res.ok) throw new Error('http-' + res.status);
+        return res.json();
+      })
+      .then(function (o) {
+        if (!o || !o.salt || !o.iv || !o.ciphertext) throw new Error('format');
+        ENC = {
+          salt: o.salt,
+          iv: o.iv,
+          ct: o.ciphertext,
+          it: Math.max(1, parseInt(o.iter || o.it || 310000, 10) || 310000),
+          updatedAt: String(o.updatedAt || '')
+        };
+        return ENC;
+      });
+  }
+
+  /** ISO 시각 → "2026.11.27 14:05" (한국 시간) */
+  function kstStamp(iso) {
+    var s = String(iso || '').trim();
+    if (!s) return '';
+    var d = new Date(s);
+    if (isNaN(d.getTime())) return '';
+    try {
+      var parts = new Intl.DateTimeFormat('ko-KR', {
+        timeZone: 'Asia/Seoul', year: 'numeric', month: '2-digit', day: '2-digit',
+        hour: '2-digit', minute: '2-digit', hour12: false
+      }).formatToParts(d);
+      var g = {};
+      for (var i = 0; i < parts.length; i++) g[parts[i].type] = parts[i].value;
+      return g.year + '.' + g.month + '.' + g.day + ' ' + g.hour + ':' + g.minute;
+    } catch (e) {
+      return '';
+    }
+  }
+
+  function showDataState(kind, text) {
+    var el = $('lockData');
+    if (!el) return;
+    el.className = 'lockdata' + (kind ? ' ' + kind : '');
+    el.textContent = text;
+  }
+
+  /** 잠금 화면의 "데이터 갱신 …" 안내를 새로 고친다. */
+  function refreshData() {
+    showDataState('', '데이터 확인 중…');
+    return loadEnc().then(function (enc) {
+      var st = kstStamp(enc.updatedAt);
+      showDataState('ok', st ? '보고서 데이터 갱신 ' + st + ' (한국 시간)' : '보고서 데이터를 불러왔습니다.');
+      return enc;
+    }).catch(function (err) {
+      ENC = null;
+      showDataState('bad', '보고서 데이터를 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.');
+      throw err;
+    });
+  }
+
   function setBusy(on) {
     var btn = $('btnUnlock');
     var inp = $('pw');
@@ -597,15 +666,24 @@
     busy = true;
     setBusy(true);
 
-    decryptWith(pw).then(function (data) {
+    refreshData()
+      .catch(function (err) {
+        err = (err instanceof Error) ? err : new Error('data');
+        err.dataFetch = true;
+        throw err;
+      })
+      .then(function () { return decryptWith(pw); })
+      .then(function (data) {
+        busy = false;
+        setBusy(false);
+        if (!data || !data.items) throw new Error('empty');
+        openReport(data);
+      }).catch(function (err) {
       busy = false;
       setBusy(false);
-      if (!data || !data.items) throw new Error('empty');
-      openReport(data);
-    }).catch(function (err) {
-      busy = false;
-      setBusy(false);
-      if (err && err.message === 'insecure-context') {
+      if (err && err.dataFetch) {
+        showError('보고서 데이터(data.enc.json)를 불러오지 못했습니다. 인터넷 연결을 확인하고 다시 시도해 주세요.');
+      } else if (err && err.message === 'insecure-context') {
         showError('이 보고서는 https 주소에서 열어야 합니다. (현재 주소에서는 암호 해제를 지원하지 않습니다)');
       } else if (err && err.message === 'empty') {
         showError('데이터를 읽지 못했습니다. 잠시 후 다시 시도해 주세요.');
@@ -1262,10 +1340,8 @@
     $('btnPrint').addEventListener('click', function () { window.print(); });
     $('pw').focus();
 
-    if (!ENC || !ENC.ct) {
-      showError('보고서 데이터를 불러오지 못했습니다. 주소를 확인해 주세요.');
-      $('btnUnlock').disabled = true;
-    }
+    // 잠금 화면에 데이터 갱신 시각을 먼저 보여 준다. 실패해도 '열기'를 누를 때 다시 받으므로 막지 않는다.
+    refreshData().catch(function () {});
   }
 
   if (document.readyState === 'loading') {
