@@ -197,6 +197,7 @@
   table.report td.note{color:var(--ink2);font-size:12.8px}
   table.report tfoot td{background:#f4f5f7;font-weight:800}
   table.report tfoot td.ftlabel{text-align:center;font-size:13px}
+  table.report td.num.tax{font-weight:600;color:#1b2437}
   .dv-up{color:var(--up);font-weight:700}
   .dv-down{color:var(--down);font-weight:700}
   .dv-new{color:var(--newc);font-weight:700;font-size:12.5px}
@@ -277,7 +278,7 @@
       <div class="sub" id="kpiTotalSub"></div>
     </div>
     <div class="kpi delta">
-      <div class="label">전주 대비 증감</div>
+      <div class="label">전주 대비 증감 · 세금계산서 기준</div>
       <div class="value muted" id="kpiDelta">—</div>
       <div class="sub" id="kpiDeltaSub"></div>
     </div>
@@ -312,7 +313,7 @@
     </div>
     <div class="reportline"><span class="stamp" id="reportStamp">-</span></div>
     <div class="tablewrap">
-      <table class="report" id="tbl" style="min-width:1060px">
+      <table class="report" id="tbl" style="min-width:980px">
         <colgroup>
           <col style="width:46px">
           <col>
@@ -320,7 +321,7 @@
           <col style="width:130px">
           <col style="width:130px">
           <col style="width:150px">
-          <col style="width:190px">
+          <col style="width:110px">
         </colgroup>
         <thead>
           <tr>
@@ -328,7 +329,7 @@
             <th>외상매출금 잔액</th>
             <th>세금계산서 미수</th>
             <th>주문매출 미수</th>
-            <th>전주 대비 증감</th>
+            <th>전주 대비 증감<br><span style="font-size:11px;font-weight:600;color:#7b869c">세금계산서 기준</span></th>
             <th>비고</th>
           </tr>
         </thead>
@@ -349,7 +350,7 @@
         <div id="topList"></div>
       </div>
       <div class="panel">
-        <h3>전주 대비 변동 요약</h3>
+        <h3>전주 대비 변동 요약 · 세금계산서 기준</h3>
         <div id="changeList"></div>
       </div>
     </div>
@@ -449,6 +450,9 @@
      비교 분석 (이번 주 ↔ 전주)
      status: 신규 | 증가 | 감소 | 입금완료 | 유지 | 제외 | null
      ===================================================================== */
+  /** 세금계산서 미수 (구분이 없는 예전 데이터는 잔액 전체를 세금계산서로 본다) */
+  function taxOf(x) { return (x && typeof x.tax === 'number') ? x.tax : (Number(x && x.balance) || 0); }
+
   function analyze(items, prev) {
     var prevItems = (prev && prev.items && prev.items.length) ? prev.items : null;
     var prevMap = {}, i, key;
@@ -466,12 +470,14 @@
       var p = prevItems ? prevMap[key] : null;
       var delta = 0, status = null;
       if (prevItems) {
+        // 전주 대비 증감은 세금계산서 미수 기준
+        var curT = taxOf(it), prevT = p ? taxOf(p) : 0;
         if (!p) {
-          if (it.balance === 0) { status = '유지'; delta = 0; }
-          else { status = '신규'; delta = it.balance; }
+          if (curT === 0) { status = '유지'; delta = 0; }
+          else { status = '신규'; delta = curT; }
         } else {
-          delta = it.balance - p.balance;
-          if (p.balance > 0 && it.balance === 0) status = '입금완료';
+          delta = curT - prevT;
+          if (prevT > 0 && curT === 0) status = '입금완료';
           else if (delta > 0) status = '증가';
           else if (delta < 0) status = '감소';
           else status = '유지';
@@ -480,7 +486,7 @@
       var row = {
         key: key, seq: i + 1, name: it.name, balance: it.balance, note: it.note || '',
         tax: (typeof it.tax === 'number') ? it.tax : null, order: (typeof it.order === 'number') ? it.order : null,
-        prevBalance: p ? p.balance : null, delta: delta, status: status, missing: false
+        prevBalance: p ? p.balance : null, prevTax: p ? taxOf(p) : null, delta: delta, status: status, missing: false
       };
       rows.push(row);
       ordered.push(row);
@@ -493,12 +499,12 @@
         if (seen[key]) continue;
         rows.push({
           key: key, seq: null, name: pi.name, balance: 0, note: '',
-          prevBalance: pi.balance, delta: -pi.balance, status: '제외', missing: true
+          prevBalance: pi.balance, prevTax: taxOf(pi), delta: -taxOf(pi), status: '제외', missing: true
         });
       }
     }
 
-    var total = 0, deltaTotal = 0, prevTotal = 0, openCount = 0, taxTotal = 0, orderTotal = 0, hasSplit = false;
+    var total = 0, deltaTotal = 0, prevTotal = 0, openCount = 0, taxTotal = 0, orderTotal = 0, hasSplit = false, taxNow = 0;
     for (i = 0; i < rows.length; i++) {
       var r = rows[i];
       total += r.balance;
@@ -508,7 +514,8 @@
         orderTotal += r.order || 0;
       }
       deltaTotal += r.delta;
-      if (typeof r.prevBalance === 'number') prevTotal += r.prevBalance;
+      taxNow += taxOf(r);
+      if (typeof r.prevTax === 'number') prevTotal += r.prevTax;
       if (r.balance > 0) openCount++;
     }
 
@@ -531,7 +538,7 @@
 
     return {
       rows: rows, ordered: ordered, hasPrev: !!prevItems, count: items.length,
-      hasSplit: hasSplit, taxTotal: taxTotal, orderTotal: orderTotal,
+      hasSplit: hasSplit, taxTotal: taxTotal, orderTotal: orderTotal, taxNow: taxNow,
       total: total, prevTotal: prevTotal, deltaTotal: deltaTotal, openCount: openCount,
       paid: paid, increased: increased, decreased: decreased,
       fresh: fresh, removed: removed, same: same
@@ -727,7 +734,9 @@
         date: state.prevDate,
         items: data.p.items.map(function (x) {
           if (Object.prototype.toString.call(x) === '[object Array]') {
-            return { name: String(x[0] || ''), balance: Math.round(Number(x[1]) || 0) };
+            var o2 = { name: String(x[0] || ''), balance: Math.round(Number(x[1]) || 0) };
+            if (x.length >= 4) o2.tax = Math.round(Number(x[3]) || 0);
+            return o2;
           }
           return { name: String(x.name || ''), balance: Math.round(Number(x.balance) || 0) };
         })
@@ -769,7 +778,7 @@
     } else {
       dEl.innerHTML = arrow(a.deltaTotal) + '<small>원</small>';
       dEl.className = 'value ' + (a.deltaTotal > 0 ? 'up' : (a.deltaTotal < 0 ? 'down' : 'muted'));
-      dSub.textContent = '전주(' + mmdd(state.prevDate) + ') ' + fmt(a.prevTotal) + '원 → 이번 주 ' + fmt(a.total) + '원';
+      dSub.textContent = '전주(' + mmdd(state.prevDate) + ') ' + fmt(a.prevTotal) + '원 → 이번 주 ' + fmt(a.taxNow) + '원 (세금계산서)';
     }
 
     $('kpiCount').innerHTML = a.openCount + '<small>곳</small>';
@@ -793,7 +802,7 @@
         '<td class="name" title="' + escapeHtml(r.name) + '">' + escapeHtml(r.name) +
           (r.status === '입금완료' ? '<span class="chip">완납</span>' : '') + '</td>' +
         '<td class="num">' + (r.balance ? fmt(r.balance) : '') + '</td>' +
-        '<td class="num">' + (r.tax ? fmt(r.tax) : '') + '</td>' +
+        '<td class="num tax">' + (r.tax ? fmt(r.tax) : '') + '</td>' +
         '<td class="num">' + (r.order ? fmt(r.order) : '') + '</td>' +
         '<td class="delta">' + deltaHtml(r, a.hasPrev) + '</td>' +
         '<td class="note">' + escapeHtml(r.note) + '</td>' +
@@ -804,7 +813,7 @@
     $('tblFoot').innerHTML = '<tr>' +
       '<td colspan="2" class="ftlabel">합계</td>' +
       '<td class="num">' + (a.total ? fmt(a.total) : '') + '</td>' +
-      '<td class="num">' + (a.hasSplit && a.taxTotal ? fmt(a.taxTotal) : '') + '</td>' +
+      '<td class="num tax">' + (a.hasSplit && a.taxTotal ? fmt(a.taxTotal) : '') + '</td>' +
       '<td class="num">' + (a.hasSplit && a.orderTotal ? fmt(a.orderTotal) : '') + '</td>' +
       '<td class="delta">' + (a.hasPrev
         ? (a.deltaTotal ? '<span class="' + (a.deltaTotal > 0 ? 'dv-up' : 'dv-down') + '">' + arrow(a.deltaTotal) + '</span>' : '<span class="dv-zero">0</span>')
@@ -813,7 +822,7 @@
       '</tr>';
 
     var extra = a.hasPrev
-      ? ('전주(' + mmdd(state.prevDate) + ') 기준 · 증가 ' + a.increased.length + '곳 · 감소 ' + a.decreased.length +
+      ? ('전주(' + mmdd(state.prevDate) + ') 세금계산서 기준 · 증가 ' + a.increased.length + '곳 · 감소 ' + a.decreased.length +
          '곳 · 완납 ' + a.paid.length + '곳 · 변동 없음 ' + a.same + '곳')
       : '전주 기준 데이터가 없어 증감 칸은 비어 있습니다.';
     var split = a.hasSplit ? (' · 세금계산서 ' + fmt(a.taxTotal) + '원 / 주문매출 ' + fmt(a.orderTotal) + '원') : '';
@@ -836,7 +845,7 @@
         var share = a.total > 0 ? (r.balance / a.total * 100).toFixed(1) : '0.0';
         var bits = ['전체의 ' + share + '%'];
         if (r.tax || r.order) bits.push('세금계산서 ' + fmt(r.tax || 0) + ' / 주문 ' + fmt(r.order || 0));
-        if (a.hasPrev) bits.push(r.status === '신규' ? '신규 발생' : ('전주 대비 ' + arrow(r.delta) + '원'));
+        if (a.hasPrev) bits.push(r.status === '신규' ? '신규 발생' : ('세금계산서 전주 대비 ' + arrow(r.delta) + '원'));
         if (r.note) bits.push(escapeHtml(r.note));
         html += '<li>' +
           '<span class="rk">' + (j + 1) + '</span>' +
@@ -862,12 +871,12 @@
     } else {
       lines.push('<div class="line"><span class="k">총 증감</span><span class="v">' +
         '<span class="' + (a.deltaTotal > 0 ? 'dv-up' : (a.deltaTotal < 0 ? 'dv-down' : 'muted')) + '">' +
-        arrow(a.deltaTotal) + '원</span> <span class="muted">(' + fmt(a.prevTotal) + ' → ' + fmt(a.total) + ')</span></span></div>');
+        arrow(a.deltaTotal) + '원</span> <span class="muted">(' + fmt(a.prevTotal) + ' → ' + fmt(a.taxNow) + ')</span></span></div>');
       line('완납', a.paid, function (x) {
         return escapeHtml(x.name) + ' <span class="amt down">' + arrow(x.delta) + '</span>';
       });
       line('신규', a.fresh, function (x) {
-        return escapeHtml(x.name) + ' <span class="amt up">' + fmt(x.balance) + '원</span>';
+        return escapeHtml(x.name) + ' <span class="amt up">' + fmt(x.delta) + '원</span>';
       });
       line('증가', a.increased, function (x) {
         return escapeHtml(x.name) + ' <span class="amt up">' + arrow(x.delta) + '</span>';
@@ -919,7 +928,7 @@
 
     var rows = a.ordered;
     var PAD = 26;
-    var seqW = 46, balW = 150, taxW = 130, ordW = 130, delW = 150, noteMin = 200;
+    var seqW = 46, balW = 150, taxW = 130, ordW = 130, delW = 150, noteMin = 110;
 
     var mc = getMeasureCtx();
     mc.font = '600 13.5px ' + FONT;
@@ -972,7 +981,12 @@
     ctx.fillText('외상매출금 잔액', xs[2] + balW / 2, y0 + thH / 2 + 1);
     ctx.fillText('세금계산서 미수', xT + taxW / 2, y0 + thH / 2 + 1);
     ctx.fillText('주문매출 미수', xO + ordW / 2, y0 + thH / 2 + 1);
-    ctx.fillText('전주 대비 증감', xD + delW / 2, y0 + thH / 2 + 1);
+    ctx.fillText('전주 대비 증감', xD + delW / 2, y0 + thH / 2 - 6);
+    ctx.font = '600 10.5px ' + FONT;
+    ctx.fillStyle = '#7b869c';
+    ctx.fillText('세금계산서 기준', xD + delW / 2, y0 + thH / 2 + 9);
+    ctx.font = '700 13px ' + FONT;
+    ctx.fillStyle = '#2b3446';
     ctx.fillText('비고', (xs[6] + xs[7]) / 2, y0 + thH / 2 + 1);
 
     for (i = 0; i < rows.length; i++) {
@@ -1004,9 +1018,11 @@
       ctx.fillStyle = C.ink;
       ctx.font = '700 13.5px ' + FONT;
       ctx.fillText(r.balance ? fmt(r.balance) : '', xs[2] + balW - 11, mid);
+      ctx.font = '600 13.5px ' + FONT;
+      ctx.fillStyle = C.ink;
+      ctx.fillText(r.tax ? fmt(r.tax) : '', xT + taxW - 11, mid);
       ctx.font = '400 13.5px ' + FONT;
       ctx.fillStyle = C.ink2;
-      ctx.fillText(r.tax ? fmt(r.tax) : '', xT + taxW - 11, mid);
       ctx.fillText(r.order ? fmt(r.order) : '', xO + ordW - 11, mid);
 
       ctx.textAlign = 'right';
@@ -1267,7 +1283,7 @@
   function buildXlsx(a) {
     var rows = a.ordered;
     var stamp = stampText();
-    var HEAD = ['순번', '거래처', '외상매출금 잔액', '세금계산서 미수', '주문매출 미수', '전주 대비 증감', '비고'];
+    var HEAD = ['순번', '거래처', '외상매출금 잔액', '세금계산서 미수', '주문매출 미수', '전주 대비 증감(세금계산서)', '비고'];
     var body = '';
     var r = 1;
 
@@ -1321,8 +1337,8 @@
       + '<col min="2" max="2" width="34" customWidth="1"/>'
       + '<col min="3" max="3" width="20" customWidth="1"/>'
       + '<col min="4" max="5" width="17" customWidth="1"/>'
-      + '<col min="6" max="6" width="18" customWidth="1"/>'
-      + '<col min="7" max="7" width="30" customWidth="1"/>'
+      + '<col min="6" max="6" width="24" customWidth="1"/>'
+      + '<col min="7" max="7" width="16" customWidth="1"/>'
       + '</cols>'
       + '<sheetData>' + body + '</sheetData>'
       + '<mergeCells count="3"><mergeCell ref="A1:G1"/><mergeCell ref="A2:G2"/><mergeCell ref="A' + totalRow + ':B' + totalRow + '"/></mergeCells>'
