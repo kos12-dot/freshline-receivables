@@ -294,7 +294,8 @@
         <div>
           <h2><span class="num">1</span>보고용 미수금 표</h2>
           <p>매주 금요일 정산 보고에 올리는 표와 같은 형식입니다. <b>거래처 전부</b>(0원 포함)가 순번 순서대로 나오고,
-             <b>전주 대비 증감</b>이 ▲증가(빨강)·▼감소(파랑)·완납으로 한눈에 보입니다.</p>
+             <b>전주 대비 증감</b>이 ▲증가(빨강)·▼감소(파랑)·완납으로 한눈에 보입니다.
+             미수금은 <b>세금계산서</b>(적요 "물류대행" 전표)와 <b>주문매출</b>(품목명 전표)로 나눠 보여 줍니다.</p>
         </div>
         <div class="repmeta">
           <span class="pill muted">보기 전용</span>
@@ -311,18 +312,22 @@
     </div>
     <div class="reportline"><span class="stamp" id="reportStamp">-</span></div>
     <div class="tablewrap">
-      <table class="report" id="tbl">
+      <table class="report" id="tbl" style="min-width:1060px">
         <colgroup>
           <col style="width:46px">
           <col>
-          <col style="width:168px">
-          <col style="width:160px">
-          <col style="width:232px">
+          <col style="width:140px">
+          <col style="width:130px">
+          <col style="width:130px">
+          <col style="width:150px">
+          <col style="width:190px">
         </colgroup>
         <thead>
           <tr>
             <th colspan="2">거래처</th>
             <th>외상매출금 잔액</th>
+            <th>세금계산서 미수</th>
+            <th>주문매출 미수</th>
             <th>전주 대비 증감</th>
             <th>비고</th>
           </tr>
@@ -474,6 +479,7 @@
       }
       var row = {
         key: key, seq: i + 1, name: it.name, balance: it.balance, note: it.note || '',
+        tax: (typeof it.tax === 'number') ? it.tax : null, order: (typeof it.order === 'number') ? it.order : null,
         prevBalance: p ? p.balance : null, delta: delta, status: status, missing: false
       };
       rows.push(row);
@@ -492,10 +498,15 @@
       }
     }
 
-    var total = 0, deltaTotal = 0, prevTotal = 0, openCount = 0;
+    var total = 0, deltaTotal = 0, prevTotal = 0, openCount = 0, taxTotal = 0, orderTotal = 0, hasSplit = false;
     for (i = 0; i < rows.length; i++) {
       var r = rows[i];
       total += r.balance;
+      if (typeof r.tax === 'number' || typeof r.order === 'number') {
+        hasSplit = true;
+        taxTotal += r.tax || 0;
+        orderTotal += r.order || 0;
+      }
       deltaTotal += r.delta;
       if (typeof r.prevBalance === 'number') prevTotal += r.prevBalance;
       if (r.balance > 0) openCount++;
@@ -520,6 +531,7 @@
 
     return {
       rows: rows, ordered: ordered, hasPrev: !!prevItems, count: items.length,
+      hasSplit: hasSplit, taxTotal: taxTotal, orderTotal: orderTotal,
       total: total, prevTotal: prevTotal, deltaTotal: deltaTotal, openCount: openCount,
       paid: paid, increased: increased, decreased: decreased,
       fresh: fresh, removed: removed, same: same
@@ -703,7 +715,9 @@
     state.prevDate = (data.p && (data.p.date || data.p.d)) || '';
     var items = (data.items || []).map(function (x) {
       if (Object.prototype.toString.call(x) === '[object Array]') {
-        return { name: String(x[0] || ''), balance: Math.round(Number(x[1]) || 0), note: String(x[2] || '') };
+        var o1 = { name: String(x[0] || ''), balance: Math.round(Number(x[1]) || 0), note: String(x[2] || '') };
+        if (x.length >= 5) { o1.tax = Math.round(Number(x[3]) || 0); o1.order = Math.round(Number(x[4]) || 0); }
+        return o1;
       }
       return { name: String(x.name || ''), balance: Math.round(Number(x.balance) || 0), note: String(x.note || '') };
     });
@@ -742,7 +756,9 @@
 
   function renderKpis(a) {
     $('kpiTotal').innerHTML = fmt(a.total) + '<small>원</small>';
-    $('kpiTotalSub').textContent = '거래처 ' + a.count + '곳 전부 표시 · ' + isoDot(state.baseDate) + ' 기준';
+    $('kpiTotalSub').textContent = a.hasSplit
+      ? ('세금계산서 ' + fmt(a.taxTotal) + '원 · 주문매출 ' + fmt(a.orderTotal) + '원 · ' + isoDot(state.baseDate) + ' 기준')
+      : ('거래처 ' + a.count + '곳 전부 표시 · ' + isoDot(state.baseDate) + ' 기준');
 
     var dEl = $('kpiDelta');
     var dSub = $('kpiDeltaSub');
@@ -777,6 +793,8 @@
         '<td class="name" title="' + escapeHtml(r.name) + '">' + escapeHtml(r.name) +
           (r.status === '입금완료' ? '<span class="chip">완납</span>' : '') + '</td>' +
         '<td class="num">' + (r.balance ? fmt(r.balance) : '') + '</td>' +
+        '<td class="num">' + (r.tax ? fmt(r.tax) : '') + '</td>' +
+        '<td class="num">' + (r.order ? fmt(r.order) : '') + '</td>' +
         '<td class="delta">' + deltaHtml(r, a.hasPrev) + '</td>' +
         '<td class="note">' + escapeHtml(r.note) + '</td>' +
         '</tr>';
@@ -786,6 +804,8 @@
     $('tblFoot').innerHTML = '<tr>' +
       '<td colspan="2" class="ftlabel">합계</td>' +
       '<td class="num">' + (a.total ? fmt(a.total) : '') + '</td>' +
+      '<td class="num">' + (a.hasSplit && a.taxTotal ? fmt(a.taxTotal) : '') + '</td>' +
+      '<td class="num">' + (a.hasSplit && a.orderTotal ? fmt(a.orderTotal) : '') + '</td>' +
       '<td class="delta">' + (a.hasPrev
         ? (a.deltaTotal ? '<span class="' + (a.deltaTotal > 0 ? 'dv-up' : 'dv-down') + '">' + arrow(a.deltaTotal) + '</span>' : '<span class="dv-zero">0</span>')
         : '') + '</td>' +
@@ -796,7 +816,8 @@
       ? ('전주(' + mmdd(state.prevDate) + ') 기준 · 증가 ' + a.increased.length + '곳 · 감소 ' + a.decreased.length +
          '곳 · 완납 ' + a.paid.length + '곳 · 변동 없음 ' + a.same + '곳')
       : '전주 기준 데이터가 없어 증감 칸은 비어 있습니다.';
-    $('reportNote').textContent = '거래처 ' + a.count + '곳 전부 표시 · 미수 ' + a.openCount + '곳 · ' + extra;
+    var split = a.hasSplit ? (' · 세금계산서 ' + fmt(a.taxTotal) + '원 / 주문매출 ' + fmt(a.orderTotal) + '원') : '';
+    $('reportNote').textContent = '거래처 ' + a.count + '곳 전부 표시 · 미수 ' + a.openCount + '곳' + split + ' · ' + extra;
   }
 
   function renderSummary(a) {
@@ -814,6 +835,7 @@
         var r = top[j];
         var share = a.total > 0 ? (r.balance / a.total * 100).toFixed(1) : '0.0';
         var bits = ['전체의 ' + share + '%'];
+        if (r.tax || r.order) bits.push('세금계산서 ' + fmt(r.tax || 0) + ' / 주문 ' + fmt(r.order || 0));
         if (a.hasPrev) bits.push(r.status === '신규' ? '신규 발생' : ('전주 대비 ' + arrow(r.delta) + '원'));
         if (r.note) bits.push(escapeHtml(r.note));
         html += '<li>' +
@@ -897,7 +919,7 @@
 
     var rows = a.ordered;
     var PAD = 26;
-    var seqW = 46, balW = 168, delW = 160, noteMin = 240;
+    var seqW = 46, balW = 150, taxW = 130, ordW = 130, delW = 150, noteMin = 200;
 
     var mc = getMeasureCtx();
     mc.font = '600 13.5px ' + FONT;
@@ -911,7 +933,7 @@
     if (nameW < 250) nameW = 250;
     if (nameW > 470) nameW = 470;
 
-    var W = PAD * 2 + seqW + nameW + balW + delW + noteMin;
+    var W = PAD * 2 + seqW + nameW + balW + taxW + ordW + delW + noteMin;
     var stampH = 46, thH = 36, rowH = 30, footH = 34;
     var H = stampH + thH + rows.length * rowH + footH + 24;
 
@@ -933,8 +955,8 @@
 
     var x0 = PAD, y0 = stampH;
     var tableW = W - PAD * 2;
-    var xs = [x0, x0 + seqW, x0 + seqW + nameW, x0 + seqW + nameW + balW,
-              x0 + seqW + nameW + balW + delW, x0 + tableW];
+    var xT = x0 + seqW + nameW + balW, xO = xT + taxW, xD = xO + ordW;
+    var xs = [x0, x0 + seqW, x0 + seqW + nameW, xT, xO, xD, xD + delW, x0 + tableW];
     var tableBottom = y0 + thH + rows.length * rowH + footH;
 
     ctx.fillStyle = C.head;
@@ -948,8 +970,10 @@
     ctx.textAlign = 'center';
     ctx.fillText('거래처', x0 + (seqW + nameW) / 2, y0 + thH / 2 + 1);
     ctx.fillText('외상매출금 잔액', xs[2] + balW / 2, y0 + thH / 2 + 1);
-    ctx.fillText('전주 대비 증감', xs[3] + delW / 2, y0 + thH / 2 + 1);
-    ctx.fillText('비고', xs[4] + (tableW - (seqW + nameW + balW + delW)) / 2, y0 + thH / 2 + 1);
+    ctx.fillText('세금계산서 미수', xT + taxW / 2, y0 + thH / 2 + 1);
+    ctx.fillText('주문매출 미수', xO + ordW / 2, y0 + thH / 2 + 1);
+    ctx.fillText('전주 대비 증감', xD + delW / 2, y0 + thH / 2 + 1);
+    ctx.fillText('비고', (xs[6] + xs[7]) / 2, y0 + thH / 2 + 1);
 
     for (i = 0; i < rows.length; i++) {
       var r = rows[i];
@@ -980,28 +1004,32 @@
       ctx.fillStyle = C.ink;
       ctx.font = '700 13.5px ' + FONT;
       ctx.fillText(r.balance ? fmt(r.balance) : '', xs[2] + balW - 11, mid);
+      ctx.font = '400 13.5px ' + FONT;
+      ctx.fillStyle = C.ink2;
+      ctx.fillText(r.tax ? fmt(r.tax) : '', xT + taxW - 11, mid);
+      ctx.fillText(r.order ? fmt(r.order) : '', xO + ordW - 11, mid);
 
       ctx.textAlign = 'right';
       if (a.hasPrev) {
         if (r.status === '신규') {
           ctx.fillStyle = C.newc;
           ctx.font = '700 12.5px ' + FONT;
-          ctx.fillText('신규', xs[3] + delW - 11, mid);
+          ctx.fillText('신규', xD + delW - 11, mid);
         } else if (!r.delta) {
           ctx.fillStyle = '#aab2c0';
           ctx.font = '400 13px ' + FONT;
-          ctx.fillText('0', xs[3] + delW - 11, mid);
+          ctx.fillText('0', xD + delW - 11, mid);
         } else {
           ctx.fillStyle = r.delta > 0 ? C.up : C.down;
           ctx.font = '700 13px ' + FONT;
-          ctx.fillText(arrow(r.delta), xs[3] + delW - 11, mid);
+          ctx.fillText(arrow(r.delta), xD + delW - 11, mid);
         }
       }
 
       ctx.textAlign = 'left';
       ctx.fillStyle = C.ink2;
       ctx.font = '400 12.5px ' + FONT;
-      ctx.fillText(fitText(ctx, r.note || '', xs[5] - xs[4] - 22), xs[4] + 11, mid);
+      ctx.fillText(fitText(ctx, r.note || '', xs[7] - xs[6] - 22), xs[6] + 11, mid);
     }
 
     var fy = y0 + thH + rows.length * rowH;
@@ -1015,11 +1043,16 @@
     ctx.textAlign = 'right';
     ctx.font = '800 14px ' + FONT;
     ctx.fillText(a.total ? fmt(a.total) : '', xs[2] + balW - 11, fmid);
+    if (a.hasSplit) {
+      ctx.font = '700 13.5px ' + FONT;
+      ctx.fillText(a.taxTotal ? fmt(a.taxTotal) : '', xT + taxW - 11, fmid);
+      ctx.fillText(a.orderTotal ? fmt(a.orderTotal) : '', xO + ordW - 11, fmid);
+    }
 
     if (a.hasPrev) {
       ctx.fillStyle = a.deltaTotal > 0 ? C.up : (a.deltaTotal < 0 ? C.down : '#aab2c0');
       ctx.font = '700 13px ' + FONT;
-      ctx.fillText(a.deltaTotal ? arrow(a.deltaTotal) : '0', xs[3] + delW - 11, fmid);
+      ctx.fillText(a.deltaTotal ? arrow(a.deltaTotal) : '0', xD + delW - 11, fmid);
     }
 
     ctx.strokeStyle = C.grid;
@@ -1234,7 +1267,7 @@
   function buildXlsx(a) {
     var rows = a.ordered;
     var stamp = stampText();
-    var HEAD = ['순번', '거래처', '외상매출금 잔액', '전주 대비 증감', '비고'];
+    var HEAD = ['순번', '거래처', '외상매출금 잔액', '세금계산서 미수', '주문매출 미수', '전주 대비 증감', '비고'];
     var body = '';
     var r = 1;
 
@@ -1256,10 +1289,12 @@
       line += xcNum(0, r, 5, i + 1);
       line += xcText(1, r, 4, x.name);
       line += x.balance ? xcNum(2, r, 6, x.balance) : xcBlank(2, r, 8);
-      if (!a.hasPrev) line += xcBlank(3, r, 8);
-      else if (x.status === '신규') line += xcText(3, r, 10, '신규');
-      else line += xcNum(3, r, 9, x.delta || 0);
-      line += x.note ? xcText(4, r, 4, x.note) : xcBlank(4, r, 8);
+      line += x.tax ? xcNum(3, r, 6, x.tax) : xcBlank(3, r, 8);
+      line += x.order ? xcNum(4, r, 6, x.order) : xcBlank(4, r, 8);
+      if (!a.hasPrev) line += xcBlank(5, r, 8);
+      else if (x.status === '신규') line += xcText(5, r, 10, '신규');
+      else line += xcNum(5, r, 9, x.delta || 0);
+      line += x.note ? xcText(6, r, 4, x.note) : xcBlank(6, r, 8);
       body += '<row r="' + r + '" ht="20" customHeight="1">' + line + '</row>';
       r++;
     }
@@ -1269,25 +1304,28 @@
     tline += xcText(0, r, 11, '합계');
     tline += xcBlank(1, r, 11);
     tline += a.total ? xcNum(2, r, 7, a.total) : xcBlank(2, r, 7);
-    if (a.hasPrev) tline += xcNum(3, r, 12, a.deltaTotal || 0);
-    else tline += xcBlank(3, r, 11);
-    tline += xcBlank(4, r, 11);
+    tline += (a.hasSplit && a.taxTotal) ? xcNum(3, r, 7, a.taxTotal) : xcBlank(3, r, 7);
+    tline += (a.hasSplit && a.orderTotal) ? xcNum(4, r, 7, a.orderTotal) : xcBlank(4, r, 7);
+    if (a.hasPrev) tline += xcNum(5, r, 12, a.deltaTotal || 0);
+    else tline += xcBlank(5, r, 11);
+    tline += xcBlank(6, r, 11);
     body += '<row r="' + r + '" ht="23" customHeight="1">' + tline + '</row>';
 
     var sheet = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
       + '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
-      + '<dimension ref="A1:E' + totalRow + '"/>'
+      + '<dimension ref="A1:G' + totalRow + '"/>'
       + '<sheetViews><sheetView tabSelected="1" workbookViewId="0"/></sheetViews>'
       + '<sheetFormatPr defaultRowHeight="18"/>'
       + '<cols>'
       + '<col min="1" max="1" width="6.5" customWidth="1"/>'
       + '<col min="2" max="2" width="34" customWidth="1"/>'
       + '<col min="3" max="3" width="20" customWidth="1"/>'
-      + '<col min="4" max="4" width="18" customWidth="1"/>'
-      + '<col min="5" max="5" width="30" customWidth="1"/>'
+      + '<col min="4" max="5" width="17" customWidth="1"/>'
+      + '<col min="6" max="6" width="18" customWidth="1"/>'
+      + '<col min="7" max="7" width="30" customWidth="1"/>'
       + '</cols>'
       + '<sheetData>' + body + '</sheetData>'
-      + '<mergeCells count="3"><mergeCell ref="A1:E1"/><mergeCell ref="A2:E2"/><mergeCell ref="A' + totalRow + ':B' + totalRow + '"/></mergeCells>'
+      + '<mergeCells count="3"><mergeCell ref="A1:G1"/><mergeCell ref="A2:G2"/><mergeCell ref="A' + totalRow + ':B' + totalRow + '"/></mergeCells>'
       + '<pageMargins left="0.5" right="0.5" top="0.6" bottom="0.6" header="0.3" footer="0.3"/>'
       + '</worksheet>';
 
