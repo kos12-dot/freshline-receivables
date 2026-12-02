@@ -861,7 +861,7 @@
     function line(label, arr, fmtFn) {
       var v;
       if (!arr.length) v = '<span class="muted">없음</span>';
-      else v = arr.map(fmtFn).join('<span class="sep">·</span>');
+      else v = arr.map(fmtFn).join('<br>');   // 거래처 한 줄에 하나씩
       lines.push('<div class="line"><span class="k">' + label + '</span><span class="v">' + v + '</span></div>');
     }
 
