@@ -198,6 +198,10 @@
   table.report tfoot td{background:#f4f5f7;font-weight:800}
   table.report tfoot td.ftlabel{text-align:center;font-size:13px}
   table.report td.num.tax{font-weight:600;color:#1b2437}
+  /* 세금계산서 미수 칸 바깥 테두리 강조 */
+  table.report th.taxcol, table.report td.tax{border-left:2px solid #1f2a44;border-right:2px solid #1f2a44}
+  table.report th.taxcol{border-top:2px solid #1f2a44}
+  table.report tfoot td.tax{border-bottom:2px solid #1f2a44}
   .dv-up{color:var(--up);font-weight:700}
   .dv-down{color:var(--down);font-weight:700}
   .dv-new{color:var(--newc);font-weight:700;font-size:12.5px}
@@ -326,7 +330,7 @@
           <tr>
             <th colspan="2">거래처</th>
             <th>외상매출금 잔액</th>
-            <th>세금계산서 미수</th>
+            <th class="taxcol">세금계산서 미수</th>
             <th>주문매출 미수</th>
             <th>전주 대비 증감<br><span style="font-size:11px;font-weight:600;color:#7b869c">세금계산서 기준</span></th>
             <th>비고</th>
@@ -1100,6 +1104,11 @@
     ctx.moveTo(x0 + 0.5, Math.round(fy) + 0.5);
     ctx.lineTo(x0 + tableW - 0.5, Math.round(fy) + 0.5);
     ctx.stroke();
+
+    // 세금계산서 미수 칸 바깥 테두리 강조
+    ctx.strokeStyle = '#1f2a44';
+    ctx.lineWidth = 2.2;
+    ctx.strokeRect(Math.round(xT) + 0.5, y0 + 0.5, Math.round(taxW), tableBottom - y0 - 1);
   }
 
   function triggerDownload(url, filename) {
