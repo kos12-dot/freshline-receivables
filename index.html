@@ -277,7 +277,7 @@
 
   <div class="kpis">
     <div class="kpi hero">
-      <div class="label">총 외상매출금 잔액</div>
+      <div class="label">총 미수금</div>
       <div class="value" id="kpiTotal">0<small>원</small></div>
       <div class="sub" id="kpiTotalSub"></div>
     </div>
@@ -300,7 +300,7 @@
           <h2><span class="num">1</span>보고용 미수금 표</h2>
           <p>매주 금요일 정산 보고에 올리는 표와 같은 형식입니다. <b>거래처 전부</b>(0원 포함)가 순번 순서대로 나오고,
              <b>전주 대비 증감</b>이 ▲증가(빨강)·▼감소(파랑)·완납으로 한눈에 보입니다.
-             미수금은 <b>세금계산서</b>(적요 "물류대행" 전표)와 <b>주문매출</b>(품목명 전표)로 나눠 보여 줍니다.</p>
+             미수금은 <b>세금계산서 발행분</b>과 <b>미발행 출고</b>(세금계산서 발행 전 출고분, 대시보드 기준)로 나눠 보여 줍니다.</p>
         </div>
         <div class="repmeta" hidden>
           <span class="k">기준일</span><span id="metaDate">-</span>
@@ -329,9 +329,9 @@
         <thead>
           <tr>
             <th colspan="2">거래처</th>
-            <th>외상매출금 잔액</th>
+            <th>총 미수</th>
             <th class="taxcol">세금계산서 미수</th>
-            <th>주문매출 미수</th>
+            <th>미발행 출고</th>
             <th>전주 대비 증감<br><span style="font-size:11px;font-weight:600;color:#7b869c">세금계산서 기준</span></th>
             <th>비고</th>
           </tr>
@@ -769,7 +769,7 @@
   function renderKpis(a) {
     $('kpiTotal').innerHTML = fmt(a.total) + '<small>원</small>';
     $('kpiTotalSub').textContent = a.hasSplit
-      ? ('세금계산서 ' + fmt(a.taxTotal) + '원 · 주문매출 ' + fmt(a.orderTotal) + '원 · ' + isoDot(state.baseDate) + ' 기준')
+      ? ('세금계산서 ' + fmt(a.taxTotal) + '원 · 미발행 출고 ' + fmt(a.orderTotal) + '원 · ' + isoDot(state.baseDate) + ' 기준')
       : ('거래처 ' + a.count + '곳 전부 표시 · ' + isoDot(state.baseDate) + ' 기준');
 
     var dEl = $('kpiDelta');
@@ -828,7 +828,7 @@
       ? ('전주(' + mmdd(state.prevDate) + ') 세금계산서 기준 · 증가 ' + a.increased.length + '곳 · 감소 ' + a.decreased.length +
          '곳 · 완납 ' + a.paid.length + '곳 · 변동 없음 ' + a.same + '곳')
       : '전주 기준 데이터가 없어 증감 칸은 비어 있습니다.';
-    var split = a.hasSplit ? (' · 세금계산서 ' + fmt(a.taxTotal) + '원 / 주문매출 ' + fmt(a.orderTotal) + '원') : '';
+    var split = a.hasSplit ? (' · 세금계산서 ' + fmt(a.taxTotal) + '원 / 미발행 출고 ' + fmt(a.orderTotal) + '원') : '';
     $('reportNote').textContent = '거래처 ' + a.count + '곳 전부 표시 · 미수 ' + a.openCount + '곳' + split + ' · ' + extra;
   }
 
@@ -981,9 +981,9 @@
     ctx.font = '700 13px ' + FONT;
     ctx.textAlign = 'center';
     ctx.fillText('거래처', x0 + (seqW + nameW) / 2, y0 + thH / 2 + 1);
-    ctx.fillText('외상매출금 잔액', xs[2] + balW / 2, y0 + thH / 2 + 1);
+    ctx.fillText('총 미수', xs[2] + balW / 2, y0 + thH / 2 + 1);
     ctx.fillText('세금계산서 미수', xT + taxW / 2, y0 + thH / 2 + 1);
-    ctx.fillText('주문매출 미수', xO + ordW / 2, y0 + thH / 2 + 1);
+    ctx.fillText('미발행 출고', xO + ordW / 2, y0 + thH / 2 + 1);
     ctx.fillText('전주 대비 증감', xD + delW / 2, y0 + thH / 2 - 6);
     ctx.font = '600 10.5px ' + FONT;
     ctx.fillStyle = '#7b869c';
@@ -1291,7 +1291,7 @@
   function buildXlsx(a) {
     var rows = a.ordered;
     var stamp = stampText();
-    var HEAD = ['순번', '거래처', '외상매출금 잔액', '세금계산서 미수', '주문매출 미수', '전주 대비 증감(세금계산서)', '비고'];
+    var HEAD = ['순번', '거래처', '총 미수', '세금계산서 미수', '미발행 출고(대시보드)', '전주 대비 증감(세금계산서)', '비고'];
     var body = '';
     var r = 1;
 
