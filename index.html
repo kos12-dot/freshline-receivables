@@ -151,7 +151,7 @@
   .muted{color:var(--ink3)}
 
   /* ---------- summary boxes ---------- */
-  .split{display:grid;grid-template-columns:1.15fr 1fr;gap:18px;margin-top:14px}
+  .split{display:grid;grid-template-columns:1fr;gap:14px;margin-top:14px}
   .panel{background:#fbfcfe;border:1px solid var(--line2);border-radius:12px;padding:15px 16px}
   .panel h3{margin:0 0 11px;font-size:12.5px;font-weight:700;color:var(--ink3);letter-spacing:.4px}
   .toplist{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:9px}
@@ -163,7 +163,7 @@
   .toplist li:first-child .rk{background:var(--navy);color:#fff}
   .toplist .tt{flex:1 1 auto;min-width:0}
   .toplist .nm{display:block;font-size:14px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-  .toplist .mt{display:block;font-size:11.8px;color:var(--ink3);margin-top:1px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .toplist .mt{display:block;font-size:12.3px;color:var(--ink3);margin-top:2px;white-space:normal;line-height:1.5}
   .toplist .am{font-size:14.5px;font-weight:800;letter-spacing:-.3px;white-space:nowrap}
   .none-box{font-size:13px;color:var(--ink3);padding:8px 0}
 
@@ -194,7 +194,7 @@
   }
   table.report td.num{text-align:right;font-variant-numeric:tabular-nums;letter-spacing:-.2px;white-space:nowrap}
   table.report td.delta{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
-  table.report td.note{color:var(--ink2);font-size:12.8px}
+  table.report td.note{color:var(--ink2);font-size:12.5px;white-space:normal;word-break:keep-all;line-height:1.45}
   table.report tfoot td{background:#f4f5f7;font-weight:800}
   table.report tfoot td.ftlabel{text-align:center;font-size:13px}
   table.report td.num.tax{font-weight:600;color:#1b2437}
@@ -316,15 +316,15 @@
     </div>
     <div class="reportline"><span class="stamp" id="reportStamp">-</span></div>
     <div class="tablewrap">
-      <table class="report" id="tbl" style="min-width:980px">
+      <table class="report" id="tbl" style="min-width:1080px">
         <colgroup>
           <col style="width:46px">
           <col>
-          <col style="width:140px">
-          <col style="width:130px">
-          <col style="width:130px">
-          <col style="width:150px">
+          <col style="width:115px">
+          <col style="width:120px">
           <col style="width:110px">
+          <col style="width:120px">
+          <col style="width:230px">
         </colgroup>
         <thead>
           <tr>
@@ -931,7 +931,7 @@
 
     var rows = a.ordered;
     var PAD = 26;
-    var seqW = 46, balW = 150, taxW = 130, ordW = 130, delW = 150, noteMin = 110;
+    var seqW = 46, balW = 140, taxW = 130, ordW = 120, delW = 140, noteMin = 300;
 
     var mc = getMeasureCtx();
     mc.font = '600 13.5px ' + FONT;
@@ -942,8 +942,8 @@
       if (w0 > longest) longest = w0;
     }
     var nameW = Math.round(longest) + 30;
-    if (nameW < 250) nameW = 250;
-    if (nameW > 470) nameW = 470;
+    if (nameW < 230) nameW = 230;
+    if (nameW > 330) nameW = 330;
 
     var W = PAD * 2 + seqW + nameW + balW + taxW + ordW + delW + noteMin;
     var stampH = 46, thH = 36, rowH = 30, footH = 34;
